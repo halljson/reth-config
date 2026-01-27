@@ -1,3 +1,4 @@
+version: '3.9'
 name: 'reth'
 
 services:
@@ -5,20 +6,17 @@ services:
     restart: unless-stopped
     image: ghcr.io/paradigmxyz/reth
     ports:
-      - '9001:9001' # metrics
-      - '30303:30303' # eth/66 peering
-      - '8545:8545' # rpc
-      - '8551:8551' # engine
+      - '127.0.0.1:9001:9001' # metrics
+      - '127.0.0.1:30303:30303' # eth/66 peering
+      - '127.0.0.1:8545:8545' # rpc
+      - '127.0.0.1:8546:8546' # ws
+      - '127.0.0.1:8551:8551' # engine
     volumes:
       - mainnet_data:/root/.local/share/reth/mainnet
       - sepolia_data:/root/.local/share/reth/sepolia
       - holesky_data:/root/.local/share/reth/holesky
       - logs:/root/logs
-      - ./jwttoken:/root/jwt/:ro
-    # https://paradigmxyz.github.io/reth/run/troubleshooting.html#concurrent-database-access-error-using-containersdocker
-    pid: host
-    # For Sepolia, replace `--chain mainnet` with `--chain sepolia`
-    # For Holesky, replace `--chain mainnet` with `--chain holesky`
+      - ./jwttoken:/root/jwt:ro
     command: >
       node
       --chain mainnet
@@ -28,6 +26,7 @@ services:
       --authrpc.port 8551
       --authrpc.jwtsecret /root/jwt/jwt.hex
       --http --http.addr 0.0.0.0 --http.port 8545
+      --ws --ws.addr 0.0.0.0 --ws.port 8546
       --http.api "eth,net,web3"
 
   prometheus:
@@ -36,7 +35,7 @@ services:
     depends_on:
       - reth
     ports:
-      - 9090:9090
+      - '127.0.0.1:9090:9090'
     volumes:
       - ./prometheus/:/etc/prometheus/
       - prometheusdata:/prometheus
@@ -46,14 +45,16 @@ services:
 
   grafana:
     restart: unless-stopped
-    image: grafana/grafana:latest
+    image: grafana/grafana
     depends_on:
       - reth
       - prometheus
     ports:
-      - 3000:3000
+      - '127.0.0.1:3000:3000'
     environment:
-      PROMETHEUS_URL: ${PROMETHEUS_URL:-http://prometheus:9090}
+      PROMETHEUS_URL: http://prometheus:9090
+      GF_SERVER_DOMAIN: "api.rune.finance"
+      GF_SERVER_ROOT_URL: "%(protocol)s://%(domain)s:/grafana"
     volumes:
       - grafanadata:/var/lib/grafana
       - ./grafana/datasources:/etc/grafana/provisioning/datasources
@@ -65,7 +66,7 @@ services:
       sh -c "cp -r /etc/grafana/provisioning_temp/dashboards/. /etc/grafana/provisioning/dashboards &&
              find /etc/grafana/provisioning/dashboards/ -name '*.json' -exec sed -i 's/$${DS_PROMETHEUS}/Prometheus/g' {} \+ &&
              /run.sh"
-
+    
 volumes:
   mainnet_data:
     driver: local
@@ -79,3 +80,4 @@ volumes:
     driver: local
   grafanadata:
     driver: local
+
