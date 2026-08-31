@@ -4,7 +4,7 @@ name: 'reth'
 services:
   reth:
     restart: unless-stopped
-    image: ghcr.io/paradigmxyz/reth
+    image: ghcr.io/paradigmxyz/reth:v1.10.2
     ports:
       - '127.0.0.1:9001:9001' # metrics
       - '127.0.0.1:30303:30303' # eth/66 peering
